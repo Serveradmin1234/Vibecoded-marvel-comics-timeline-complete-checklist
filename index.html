@@ -1376,19 +1376,34 @@
       // -----------------------------------------------------------------------
       // 2. DATA BUILDER HELPERS (8,000+ ISSUES ACROSS 7 ERAS)
       // -----------------------------------------------------------------------
-      function makeRange(runId, series, start, end, startYear, endYear, team, isEssential, keys = {}) {
+      function parseSeriesAndNum(title) {
+        const str = String(title || '').trim();
+        const match = str.match(/^(.*?)\s*#(\d+)/);
+        if (!match) {
+          return { seriesKey: str.toLowerCase().replace(/^the\s+/, ''), issueNum: null };
+        }
+        const seriesKey = match[1].trim().toLowerCase().replace(/^the\s+/, '');
+        const issueNum = parseInt(match[2], 10);
+        return { seriesKey, issueNum };
+      }
+
+      function makeRange(runId, series, start, end, startDate, endDate, team, isEssential, keys = {}) {
         const issues = [];
         const total = Math.max(1, end - start + 1);
         for (let n = start; n <= end; n++) {
           const frac = total > 1 ? (n - start) / (total - 1) : 0;
-          const pubVal = startYear + frac * (endYear - startYear);
-          const year = Math.round(pubVal);
+          const sortDate = startDate + frac * (endDate - startDate);
+          const year = Math.floor(sortDate);
+          const title = `${series} #${n}`;
+          const { seriesKey, issueNum } = parseSeriesAndNum(title);
           const note = keys[n] || '';
           issues.push({
             id: `${runId}-${n}`,
-            title: `${series} #${n}`,
+            title,
+            seriesKey,
+            issueNum,
             year,
-            pubVal,
+            sortDate,
             team,
             isEssential,
             isKey: Boolean(note),
@@ -1399,16 +1414,25 @@
       }
 
       function makeList(runId, team, isEssential, list) {
-        return list.map((item, idx) => ({
-          id: `${runId}-i${idx + 1}`,
-          title: item[0],
-          year: item[1],
-          pubVal: item[1] + idx * 0.01,
-          team,
-          isEssential,
-          isKey: Boolean(item[2]),
-          note: item[2] || ''
-        }));
+        return list.map((item, idx) => {
+          const title = item[0];
+          const year = item[1];
+          const note = item[2] || '';
+          const sortDate = typeof item[3] === 'number' ? item[3] : (year + idx * 0.01);
+          const { seriesKey, issueNum } = parseSeriesAndNum(title);
+          return {
+            id: `${runId}-i${idx + 1}`,
+            title,
+            seriesKey,
+            issueNum,
+            year,
+            sortDate,
+            team,
+            isEssential,
+            isKey: Boolean(note),
+            note
+          };
+        });
       }
 
       // -----------------------------------------------------------------------
@@ -1426,23 +1450,25 @@
               id: 'e1-r1', title: 'The Marvel Genesis (1961–1963)', team: 'Crossover', isEssential: true,
               desc: 'Core origin debuts leading into Avengers #1 & X-Men #1',
               issues: makeList('e1-r1', 'Crossover', true, [
-                ['Fantastic Four #1', 1961, 'Debut of the Fantastic Four & Modern Marvel Universe'],
-                ['Tales to Astonish #27', 1962, 'First appearance of Hank Pym'],
-                ['Fantastic Four #4', 1962, 'Return of Namor the Sub-Mariner'],
-                ['The Incredible Hulk #1', 1962, 'Origin and debut of the Hulk'],
-                ['Fantastic Four #5', 1962, 'Debut of Doctor Doom'],
-                ['Amazing Fantasy #15', 1962, 'Origin and debut of Spider-Man'],
-                ['Journey into Mystery #83', 1962, 'Origin and debut of Thor'],
-                ['Journey into Mystery #85', 1962, 'Debut of Loki & Asgard'],
-                ['Tales of Suspense #39', 1963, 'Origin and debut of Iron Man'],
-                ['Tales to Astonish #44', 1963, 'Debut of the Wasp'],
-                ['Strange Tales #110', 1963, 'Debut of Doctor Strange']
+                ['Fantastic Four #1', 1961, 'Debut of the Fantastic Four & Modern Marvel Universe', 1961.833],
+                ['Tales to Astonish #27', 1962, 'First appearance of Hank Pym', 1962.000],
+                ['Fantastic Four #4', 1962, 'Return of Namor the Sub-Mariner', 1962.333],
+                ['The Incredible Hulk #1', 1962, 'Origin and debut of the Hulk', 1962.333],
+                ['Fantastic Four #5', 1962, 'Debut of Doctor Doom', 1962.500],
+                ['Amazing Fantasy #15', 1962, 'Origin and debut of Spider-Man', 1962.583],
+                ['Journey into Mystery #83', 1962, 'Origin and debut of Thor', 1962.583],
+                ['Tales to Astonish #35', 1962, 'Hank Pym suits up as Ant-Man', 1962.667],
+                ['Journey into Mystery #85', 1962, 'Debut of Loki & Asgard', 1962.750],
+                ['Tales of Suspense #39', 1963, 'Origin and debut of Iron Man', 1963.167],
+                ['The Amazing Spider-Man #1', 1963, 'Spider-Man ongoing debut', 1963.167],
+                ['Tales to Astonish #44', 1963, 'Debut of the Wasp', 1963.417],
+                ['Strange Tales #110', 1963, 'Debut of Doctor Strange', 1963.500]
               ])
             },
             {
               id: 'e1-r2', title: 'The Avengers #1–16 (1963–1965)', team: 'Avengers', isEssential: true,
               desc: 'Founding team, Captain America returns, and Cap’s Kooky Quartet',
-              issues: makeRange('e1-r2', 'The Avengers', 1, 16, 1963, 1965, 'Avengers', true, {
+              issues: makeRange('e1-r2', 'The Avengers', 1, 16, 1963.667, 1965.333, 'Avengers', true, {
                 1: 'Earth’s Mightiest Heroes unite against Loki',
                 4: 'Captain America thawed from the ice & joins',
                 8: 'Debut of Kang the Conqueror',
@@ -1453,7 +1479,7 @@
             {
               id: 'e1-r3', title: 'X-Men #1–66 (1963–1970)', team: 'X-Men', isEssential: true,
               desc: 'Original Five X-Men vs. Magneto, Sentinels, and Juggernaut',
-              issues: makeRange('e1-r3', 'X-Men', 1, 66, 1963, 1970, 'X-Men', true, {
+              issues: makeRange('e1-r3', 'X-Men', 1, 66, 1963.667, 1970.167, 'X-Men', true, {
                 1: 'Debut of Professor X, Cyclops, Jean Grey, Beast, Iceman, Angel & Magneto',
                 4: 'Brotherhood of Evil Mutants debut',
                 12: 'Debut of Juggernaut',
@@ -1466,19 +1492,36 @@
               id: 'e1-r4', title: 'Avengers: Vision & Kree-Skrull War (1968–1972)', team: 'Avengers', isEssential: true,
               desc: 'Debut of Vision (#57–58) and The Kree-Skrull War (#89–97)',
               issues: [
-                ...makeRange('e1-r4a', 'The Avengers', 57, 58, 1968, 1968, 'Avengers', true, { 57: 'First appearance of the Vision', 58: 'Even an Android Can Cry' }),
-                ...makeRange('e1-r4b', 'The Avengers', 89, 97, 1971, 1972, 'Avengers', true, { 89: 'Kree-Skrull War begins', 93: 'Ant-Man journeys inside Vision', 97: 'War concludes' })
+                ...makeRange('e1-r4a', 'The Avengers', 57, 58, 1968.750, 1968.833, 'Avengers', true, { 57: 'First appearance of the Vision', 58: 'Even an Android Can Cry' }),
+                ...makeRange('e1-r4b', 'The Avengers', 89, 97, 1971.417, 1972.167, 'Avengers', true, { 89: 'Kree-Skrull War begins', 93: 'Ant-Man journeys inside Vision', 97: 'War concludes' })
               ]
             },
             // Optional Long-Running Series (Era 1)
-            { id: 'e1-o1', title: 'Amazing Spider-Man #1–139 (1963–1974)', team: 'Solo/Other', isEssential: false, desc: 'Lee/Ditko & Romita Silver Age Spider-Man', issues: makeRange('e1-o1', 'Amazing Spider-Man', 1, 139, 1963, 1974, 'Solo/Other', false, { 1: 'First ongoing issue', 14: 'Debut of Green Goblin', 50: 'Spider-Man No More!', 121: 'The Night Gwen Stacy Died', 129: 'Debut of the Punisher' }) },
-            { id: 'e1-o2', title: 'Fantastic Four #2–153 (1962–1974)', team: 'Solo/Other', isEssential: false, desc: 'Lee & Kirby’s legendary cosmic run', issues: makeRange('e1-o2', 'Fantastic Four', 2, 153, 1962, 1974, 'Solo/Other', false, { 48: 'Coming of Galactus & Silver Surfer', 52: 'Debut of Black Panther', 67: 'Debut of Adam Warlock' }) },
-            { id: 'e1-o3', title: 'The Avengers Fill-Ins #17–130 (1965–1974)', team: 'Avengers', isEssential: false, desc: 'Complete Silver Age Avengers run', issues: makeRange('e1-o3', 'The Avengers', 17, 130, 1965, 1974, 'Avengers', false, { 52: 'Black Panther joins', 54: 'Debut of Ultron', 115: 'Avengers/Defenders War' }) },
-            { id: 'e1-o4', title: 'Thor / Journey into Mystery #84–230 (1962–1974)', team: 'Solo/Other', isEssential: false, desc: 'Tales of Asgard and cosmic Thor', issues: makeRange('e1-o4', 'Thor', 84, 230, 1962, 1974, 'Solo/Other', false, { 126: 'Title becomes The Mighty Thor', 165: 'Debut of Him / Warlock' }) },
-            { id: 'e1-o5', title: 'Iron Man #1–71 (1968–1974)', team: 'Solo/Other', isEssential: false, desc: 'First solo Iron Man ongoing', issues: makeRange('e1-o5', 'Iron Man', 1, 71, 1968, 1974, 'Solo/Other', false, { 1: 'Solo series debut', 55: 'Debut of Thanos & Drax' }) },
-            { id: 'e1-o6', title: 'Captain America #100–180 (1968–1974)', team: 'Solo/Other', isEssential: false, desc: 'Falcon debut & Secret Empire', issues: makeRange('e1-o6', 'Captain America', 100, 180, 1968, 1974, 'Solo/Other', false, { 117: 'Debut of the Falcon', 176: 'Steve Rogers becomes Nomad' }) },
-            { id: 'e1-o7', title: 'Incredible Hulk #102–182 (1968–1974)', team: 'Solo/Other', isEssential: false, desc: 'Hulk ongoing including Wolverine’s debut', issues: makeRange('e1-o7', 'Incredible Hulk', 102, 182, 1968, 1974, 'Solo/Other', false, { 180: 'Wolverine cameo', 181: 'First full appearance of Wolverine' }) },
-            { id: 'e1-o8', title: 'Daredevil #1–116 (1964–1974)', team: 'Solo/Other', isEssential: false, desc: 'Origin of Matt Murdock through early 70s', issues: makeRange('e1-o8', 'Daredevil', 1, 116, 1964, 1974, 'Solo/Other', false, { 1: 'Origin of Daredevil', 7: 'Red costume debut' }) }
+            { id: 'e1-o1', title: 'Amazing Spider-Man #2–139 (1963–1974)', team: 'Solo/Other', isEssential: false, desc: 'Lee/Ditko & Romita Silver Age Spider-Man', issues: makeRange('e1-o1', 'Amazing Spider-Man', 2, 139, 1963.333, 1974.917, 'Solo/Other', false, { 14: 'Debut of Green Goblin', 50: 'Spider-Man No More!', 121: 'The Night Gwen Stacy Died', 129: 'Debut of the Punisher' }) },
+            { id: 'e1-o2', title: 'Fantastic Four #2–153 (1962–1974)', team: 'Solo/Other', isEssential: false, desc: 'Lee & Kirby’s legendary cosmic run', issues: makeRange('e1-o2', 'Fantastic Four', 2, 153, 1962.000, 1974.917, 'Solo/Other', false, { 48: 'Coming of Galactus & Silver Surfer', 52: 'Debut of Black Panther', 67: 'Debut of Adam Warlock' }) },
+            { id: 'e1-o3', title: 'The Avengers Fill-Ins #17–130 (1965–1974)', team: 'Avengers', isEssential: false, desc: 'Complete Silver Age Avengers run', issues: makeRange('e1-o3', 'The Avengers', 17, 130, 1965.417, 1974.917, 'Avengers', false, { 52: 'Black Panther joins', 54: 'Debut of Ultron', 115: 'Avengers/Defenders War' }) },
+            {
+              id: 'e1-o4', title: 'Journey into Mystery #84–125 & Thor #126–230 (1962–1974)', team: 'Solo/Other', isEssential: false,
+              desc: 'Tales of Asgard and cosmic Thor (starts Sep 1962 right after #83)',
+              issues: [
+                ...makeRange('e1-o4a', 'Journey into Mystery', 84, 125, 1962.667, 1966.083, 'Solo/Other', false, { 97: 'Tales of Asgard backup begins', 112: 'Thor vs. Hulk' }),
+                ...makeRange('e1-o4b', 'Thor', 126, 230, 1966.167, 1974.917, 'Solo/Other', false, { 126: 'Title becomes The Mighty Thor', 165: 'Debut of Him / Warlock' })
+              ]
+            },
+            { id: 'e1-o4c', title: 'Tales to Astonish #36–101 (1962–1968)', team: 'Solo/Other', isEssential: false, desc: 'Ant-Man, Giant-Man, Hulk & Sub-Mariner anthology', issues: makeRange('e1-o4c', 'Tales to Astonish', 36, 101, 1962.750, 1968.167, 'Solo/Other', false, { 49: 'Giant-Man debut', 60: 'Hulk joins the title' }) },
+            { id: 'e1-o4d', title: 'Tales of Suspense #40–99 (1963–1968)', team: 'Solo/Other', isEssential: false, desc: 'Iron Man & Captain America Silver Age anthology', issues: makeRange('e1-o4d', 'Tales of Suspense', 40, 99, 1963.250, 1968.167, 'Solo/Other', false, { 52: 'Debut of Black Widow', 57: 'Debut of Hawkeye', 59: 'Captain America solo begins' }) },
+            { id: 'e1-o4e', title: 'Strange Tales #111–168 (1963–1968)', team: 'Solo/Other', isEssential: false, desc: 'Doctor Strange & Nick Fury, Agent of S.H.I.E.L.D.', issues: makeRange('e1-o4e', 'Strange Tales', 111, 168, 1963.583, 1968.333, 'Solo/Other', false, { 135: 'Debut of S.H.I.E.L.D. & Hydra' }) },
+            { id: 'e1-o5', title: 'Iron Man #1–71 (1968–1974)', team: 'Solo/Other', isEssential: false, desc: 'First solo Iron Man ongoing', issues: makeRange('e1-o5', 'Iron Man', 1, 71, 1968.333, 1974.917, 'Solo/Other', false, { 1: 'Solo series debut', 55: 'Debut of Thanos & Drax' }) },
+            { id: 'e1-o6', title: 'Captain America #100–180 (1968–1974)', team: 'Solo/Other', isEssential: false, desc: 'Falcon debut & Secret Empire', issues: makeRange('e1-o6', 'Captain America', 100, 180, 1968.250, 1974.917, 'Solo/Other', false, { 117: 'Debut of the Falcon', 176: 'Steve Rogers becomes Nomad' }) },
+            {
+              id: 'e1-o7', title: 'Incredible Hulk #2–6 & #102–182 (1962–1974)', team: 'Solo/Other', isEssential: false,
+              desc: 'Hulk ongoing including Wolverine’s debut',
+              issues: [
+                ...makeRange('e1-o7a', 'Incredible Hulk', 2, 6, 1962.500, 1963.167, 'Solo/Other', false, { 6: 'Original series finale before Avengers #1' }),
+                ...makeRange('e1-o7b', 'Incredible Hulk', 102, 182, 1968.250, 1974.917, 'Solo/Other', false, { 180: 'Wolverine cameo', 181: 'First full appearance of Wolverine' })
+              ]
+            },
+            { id: 'e1-o8', title: 'Daredevil #1–116 (1964–1974)', team: 'Solo/Other', isEssential: false, desc: 'Origin of Matt Murdock through early 70s', issues: makeRange('e1-o8', 'Daredevil', 1, 116, 1964.250, 1974.917, 'Solo/Other', false, { 1: 'Origin of Daredevil', 7: 'Red costume debut' }) }
           ]
         },
         {
@@ -1917,12 +1960,16 @@
       }
 
       function buildFlatCache() {
-        const list = [];
+        const rawList = [];
         ERAS.forEach((era, eraIdx) => {
           getEraRuns(era).forEach((run, runIdx) => {
             run.issues.forEach((iss, issIdx) => {
-              list.push({
+              const parsed = iss.seriesKey ? { seriesKey: iss.seriesKey, issueNum: iss.issueNum } : parseSeriesAndNum(iss.title);
+              rawList.push({
                 ...iss,
+                seriesKey: parsed.seriesKey,
+                issueNum: parsed.issueNum,
+                sortDate: typeof iss.sortDate === 'number' ? iss.sortDate : (typeof iss.pubVal === 'number' ? iss.pubVal : iss.year),
                 eraId: era.id,
                 eraShort: era.shortLabel,
                 eraIdx,
@@ -1935,6 +1982,44 @@
             });
           });
         });
+
+        // Deduplicate issues that appear in both Essential and Optional runs (keep Essential)
+        const dedupMap = new Map();
+        const list = [];
+        rawList.forEach(item => {
+          if (item.seriesKey && item.issueNum !== null) {
+            const key = `${item.seriesKey}#${item.issueNum}`;
+            if (dedupMap.has(key)) {
+              const existingIdx = dedupMap.get(key);
+              if (item.isEssential && !list[existingIdx].isEssential) {
+                list[existingIdx] = item;
+              }
+              return;
+            }
+            dedupMap.set(key, list.length);
+          }
+          list.push(item);
+        });
+
+        // Series-aware monotonic date guard: within the same seriesKey, ensure higher issueNum never has an earlier sortDate
+        const bySeries = new Map();
+        list.forEach(item => {
+          if (item.seriesKey && item.issueNum !== null) {
+            if (!bySeries.has(item.seriesKey)) bySeries.set(item.seriesKey, []);
+            bySeries.get(item.seriesKey).push(item);
+          }
+        });
+        bySeries.forEach(arr => {
+          arr.sort((a, b) => (a.issueNum - b.issueNum) || (a.eraIdx - b.eraIdx));
+          let maxDate = -Infinity;
+          for (let i = 0; i < arr.length; i++) {
+            if (arr[i].sortDate <= maxDate) {
+              arr[i].sortDate = maxDate + 0.0001;
+            }
+            maxDate = arr[i].sortDate;
+          }
+        });
+
         flatCache = list;
         return list;
       }
@@ -1958,7 +2043,14 @@
         const all = getAllIssues();
         const res = all.filter(matchesFilters);
         if (state.sortMode === 'chronological') {
-          res.sort((a, b) => (a.pubVal - b.pubVal) || (a.eraIdx - b.eraIdx) || (a.runIdx - b.runIdx) || (a.issIdx - b.issIdx));
+          res.sort((a, b) => {
+            if (a.seriesKey && a.seriesKey === b.seriesKey && a.issueNum !== null && b.issueNum !== null && a.issueNum !== b.issueNum) {
+              return a.issueNum - b.issueNum;
+            }
+            if (a.sortDate !== b.sortDate) return a.sortDate - b.sortDate;
+            if (a.isEssential !== b.isEssential) return a.isEssential ? -1 : 1;
+            return (a.eraIdx - b.eraIdx) || (a.runIdx - b.runIdx) || (a.issIdx - b.issIdx);
+          });
         } else {
           res.sort((a, b) => (a.eraIdx - b.eraIdx) || (a.runIdx - b.runIdx) || (a.issIdx - b.issIdx));
         }
@@ -2604,14 +2696,14 @@
         const year = Number(document.getElementById('customYear').value) || 1980;
         const team = document.getElementById('customTeam').value;
         const note = document.getElementById('customNote').value.trim();
-        if (!title) return;
-
-        if (!state.customIssues[eraId]) state.customIssues[eraId] = [];
+        const parsed = parseSeriesAndNum(title);
         state.customIssues[eraId].push({
           id: `custom-${Date.now()}`,
           title,
+          seriesKey: parsed.seriesKey,
+          issueNum: parsed.issueNum,
           year,
-          pubVal: year,
+          sortDate: year,
           team,
           isEssential: false,
           isKey: Boolean(note),
